@@ -1,0 +1,10 @@
+# Dependency directory
+node_modules/
+
+# Environment variable files
+.env
+.env.*
+!.env.example
+
+# VS Code workspace config directory
+.vscode/

@@ -1,0 +1,24 @@
+{
+  "name": "fundsy-api",
+  "version": "1.0.0",
+  "description": "",
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Reñer Rabanillo",
+    "email": "rener.g.rabanillo01@gmail.com"
+  },
+  "type": "module",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.22.3",
+    "uuid": "^14.0.0"
+  }
+}
