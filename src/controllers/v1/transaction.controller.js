@@ -1,43 +1,43 @@
-import * as accountService from '../services/account.service.js';
+import * as transactionService from '../../services/transaction.service.js';
 
-const getAccounts = async (req, res) => {
+const getTransactions = async (req, res) => {
     const userId = req.user.id;
     try {
-        const accounts = await accountService.getAccounts(userId);
-        res.status(200).json(accounts);
+        const transactions = await transactionService.getTransactions(userId);
+        res.status(200).json(transactions);
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'An error occurred in the server.' });
     }
 }
 
-const getAccount = async (req, res) => {
+const getTransaction = async (req, res) => {
     const userId = req.user.id;
     const { id } = req.params;
     try {
-        const account = await accountService.getAccount(id);
-        if (!account) {
+        const transaction = await transactionService.getTransaction(id);
+        if (!transaction) {
             return res.status(404).json({ message: 'Resource not found.'});
         }
-        if (account.userId !== userId) {
+        if (transaction.userId !== userId) {
             return res.status(403).json({ message: 'You do not have permission to access this resource.'});
         }
-        res.status(200).json(account);
+        res.status(200).json(transaction);
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'An error occurred in the server.' });
     }
 }
 
-const createAccount = async (req, res) => {
+const createTransaction = async (req, res) => {
     const userId = req.user.id;
     const data = req.body;
     data.userId = userId;
     try {
-        const newAccount = await accountService.createAccount(data);
+        const newTransaction = await transactionService.createTransaction(data);
         res.status(201).json({
-            message: 'Account was successfully created.',
-            data: newAccount
+            message: 'Transaction was successfully created.',
+            data: newTransaction
         });
     } catch (error) {
         console.error(error);
@@ -45,23 +45,23 @@ const createAccount = async (req, res) => {
     }
 }
 
-const updateAccount = async (req, res) => {
+const updateTransaction = async (req, res) => {
     const userId = req.user.id;
     const { id } = req.params;
     const data = req.body;
     data.id = id;
     try {
-        const account = await accountService.getAccount(data.id);
-        if (!account) {
+        const transaction = await transactionService.getTransaction(data.id);
+        if (!transaction) {
             return res.status(404).json({ message: 'Resource not found.'});
         }
-        if (account.userId !== userId) {
+        if (transaction.userId !== userId) {
             return res.status(403).json({ message: 'You do not have permission to access this resource.'});
         }
-        const updatedAccount = await accountService.updateAccount(data);
+        const updatedTransaction = await transactionService.updateTransaction(data);
         res.status(200).json({
-            message: 'Account was successfully updated.',
-            data: updatedAccount
+            message: 'Transaction was successfully updated.',
+            data: updatedTransaction
         });
     } catch (error) {
         console.error(error);
@@ -69,23 +69,23 @@ const updateAccount = async (req, res) => {
     }
 }
 
-const deleteAccount = async (req, res) => {
+const deleteTransaction = async (req, res) => {
     const userId = req.user.id;
     const { id } = req.params;
     try {
-        const account = await accountService.getAccount(id);
-        if (!account) {
+        const transaction = await transactionService.getTransaction(id);
+        if (!transaction) {
             return res.status(404).json({ message: 'Resource not found.'});
         }
-        if (account.userId !== userId) {
+        if (transaction.userId !== userId) {
             return res.status(403).json({ message: 'You do not have permission to access this resource.'});
         }
-        await accountService.deleteAccount(id);
-        res.status(200).json({ message: 'Account was successfully deleted.' });
+        await transactionService.deleteTransaction(id);
+        res.status(200).json({ message: 'Transaction was successfully deleted.' });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'An error occurred in the server.' });
     }
 }
 
-export { getAccounts, getAccount, createAccount, updateAccount, deleteAccount };
+export { getTransactions, getTransaction, createTransaction, updateTransaction, deleteTransaction };

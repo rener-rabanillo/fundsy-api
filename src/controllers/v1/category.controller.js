@@ -1,43 +1,43 @@
-import * as transactionService from '../services/transaction.service.js';
+import * as categoryService from '../../services/category.service.js';
 
-const getTransactions = async (req, res) => {
+const getCategories = async (req, res) => {
     const userId = req.user.id;
     try {
-        const transactions = await transactionService.getTransactions(userId);
-        res.status(200).json(transactions);
+        const categories = await categoryService.getCategories(userId);
+        res.status(200).json(categories);
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'An error occurred in the server.' });
     }
 }
 
-const getTransaction = async (req, res) => {
+const getCategory = async (req, res) => {
     const userId = req.user.id;
     const { id } = req.params;
     try {
-        const transaction = await transactionService.getTransaction(id);
-        if (!transaction) {
+        const category = await categoryService.getCategory(id);
+        if (!category) {
             return res.status(404).json({ message: 'Resource not found.'});
         }
-        if (transaction.userId !== userId) {
+        if (category.userId !== userId) {
             return res.status(403).json({ message: 'You do not have permission to access this resource.'});
         }
-        res.status(200).json(transaction);
+        res.status(200).json(category);
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'An error occurred in the server.' });
     }
 }
 
-const createTransaction = async (req, res) => {
+const createCategory = async (req, res) => {
     const userId = req.user.id;
     const data = req.body;
     data.userId = userId;
     try {
-        const newTransaction = await transactionService.createTransaction(data);
+        const newCategory = await categoryService.createCategory(data);
         res.status(201).json({
-            message: 'Transaction was successfully created.',
-            data: newTransaction
+            message: 'Category was successfully created.',
+            data: newCategory
         });
     } catch (error) {
         console.error(error);
@@ -45,23 +45,23 @@ const createTransaction = async (req, res) => {
     }
 }
 
-const updateTransaction = async (req, res) => {
+const updateCategory = async (req, res) => {
     const userId = req.user.id;
     const { id } = req.params;
     const data = req.body;
     data.id = id;
     try {
-        const transaction = await transactionService.getTransaction(data.id);
-        if (!transaction) {
+        const category = await categoryService.getCategory(data.id);
+        if (!category) {
             return res.status(404).json({ message: 'Resource not found.'});
         }
-        if (transaction.userId !== userId) {
+        if (category.userId !== userId) {
             return res.status(403).json({ message: 'You do not have permission to access this resource.'});
         }
-        const updatedTransaction = await transactionService.updateTransaction(data);
+        const updatedCategory = await categoryService.updateCategory(data);
         res.status(200).json({
-            message: 'Transaction was successfully updated.',
-            data: updatedTransaction
+            message: 'Category was successfully updated.',
+            data: updatedCategory
         });
     } catch (error) {
         console.error(error);
@@ -69,23 +69,23 @@ const updateTransaction = async (req, res) => {
     }
 }
 
-const deleteTransaction = async (req, res) => {
+const deleteCategory = async (req, res) => {
     const userId = req.user.id;
     const { id } = req.params;
     try {
-        const transaction = await transactionService.getTransaction(id);
-        if (!transaction) {
+        const category = await categoryService.getCategory(id);
+        if (!category) {
             return res.status(404).json({ message: 'Resource not found.'});
         }
-        if (transaction.userId !== userId) {
+        if (category.userId !== userId) {
             return res.status(403).json({ message: 'You do not have permission to access this resource.'});
         }
-        await transactionService.deleteTransaction(id);
-        res.status(200).json({ message: 'Transaction was successfully deleted.' });
+        await categoryService.deleteCategory(id);
+        res.status(200).json({ message: 'Category was successfully deleted.' });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'An error occurred in the server.' });
     }
 }
 
-export { getTransactions, getTransaction, createTransaction, updateTransaction, deleteTransaction };
+export { getCategories, getCategory, createCategory, updateCategory, deleteCategory };

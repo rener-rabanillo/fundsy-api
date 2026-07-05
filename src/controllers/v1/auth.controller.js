@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
-import { checkSignupInfo, checkLoginInfo, checkDuplicateEmail } from '../services/form.service.js';
-import * as userService from '../services/user.service.js';
-import * as authService from '../services/auth.service.js';
+import { checkSignupInfo, checkLoginInfo, checkDuplicateEmail } from '../../services/form.service.js';
+import * as userService from '../../services/user.service.js';
+import * as authService from '../../services/auth.service.js';
 
 const signUp = async (req, res) => {
     const user = req.body;

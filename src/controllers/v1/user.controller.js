@@ -1,6 +1,6 @@
-import * as inputHandler from '../utils/input.handler.js';
-import { checkDuplicateEmail } from '../services/form.service.js';
-import * as userService from '../services/user.service.js';
+import * as inputHandler from '../../utils/input.handler.js';
+import { checkDuplicateEmail } from '../../services/form.service.js';
+import * as userService from '../../services/user.service.js';
 
 const getUser = async (req, res) => {
     const { id } = req.user;
