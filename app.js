@@ -3,11 +3,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import 'dotenv/config';
 
-import authRouter from './src/routers/auth.router.js';
-import userRouter from './src/routers/user.router.js';
-import accountRouter from './src/routers/account.router.js';
-import categoryRouter from './src/routers/category.router.js';
-import transactionRouter from './src/routers/transaction.router.js';
+import * as routerV1 from './src/routers/v1';
 import { verifyAuthorization } from './src/middlewares/auth.middleware.js';
 
 const app = express();
@@ -20,11 +16,11 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // Routers
-app.use('/auth', authRouter);
-app.use('/api/user', verifyAuthorization, userRouter);
-app.use('/api/accounts', verifyAuthorization, accountRouter);
-app.use('/api/categories', verifyAuthorization, categoryRouter);
-app.use('/api/transactions', verifyAuthorization, transactionRouter);
+app.use('/api/v1/auth', routerV1.authRouter);
+app.use('/api/v1/user', verifyAuthorization, routerV1.userRouter);
+app.use('/api/v1/accounts', verifyAuthorization, routerV1.accountRouter);
+app.use('/api/v1/categories', verifyAuthorization, routerV1.categoryRouter);
+app.use('/api/v1/transactions', verifyAuthorization, routerV1.transactionRouter);
 
 // Fallback
 app.use((req, res) => { res.status(404).json({ message: 'Resource not found.'}) });
