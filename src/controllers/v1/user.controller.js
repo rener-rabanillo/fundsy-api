@@ -1,123 +1,47 @@
-import * as inputHandler from '../../utils/input.handler.js';
-import { checkDuplicateEmail } from '../../services/form.service.js';
 import * as userService from '../../services/user.service.js';
+import * as accessService from '../../services/access.service.js';
+import { sendSuccess } from '../../utils/response.handler.js';
 
 const getUser = async (req, res) => {
-    const { id } = req.user;
-    try {
-        const user = await userService.getUser(id);
-        if (!user) {
-            return res.status(404).json({ message: 'User not found.'});
-        }
-        res.status(200).json(user);
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'An error occurred in the server.' });
-    }
-}
+	sendSuccess(res, 200, { data: { user: await userService.getProfile(req.user.id) } });
+};
 
 const updateUserName = async (req, res) => {
-    const { id } = req.user;
-    const { name } = req.body;
-    try {
-        const isValid = inputHandler.checkTextLength(name);
-        if (!isValid) {
-            return res.status(400).json({ message: 'Invalid format.' });
-        }
-        const updatedName = await userService.updateUserName({
-            id: id,
-            name: name
-        });
-        res.status(200).json({
-            message: 'Name was successfully updated.',
-            data: updatedName
-        });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'An error occurred in the server.' });
-    }
-}
+	const user = await userService.updateName(req.user.id, req.body ?? {});
+	sendSuccess(res, 200, { message: 'Name was successfully updated.', data: { user } });
+};
 
 const updateUserEmail = async (req, res) => {
-    const { id } = req.user;
-    const { email } = req.body;
-    try {
-        const isValid = inputHandler.checkEmail(email);
-        if (!isValid) {
-            return res.status(400).json({ message: 'Invalid format.' });
-        }
-        const isFound = await checkDuplicateEmail(email);
-        if (isFound) {
-            return res.status(409).json({ message: 'Email already exists.' });
-        }
-        const updatedEmail = await userService.updateUserEmail({
-            id: id,
-            email: email
-        });
-        res.status(200).json({
-            message: 'Email was successfully updated.',
-            data: updatedEmail
-        });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'An error occurred in the server.' });
-    }
-}
+	const user = await userService.updateEmail(req.user.id, req.body ?? {});
+	sendSuccess(res, 200, { message: 'Email was successfully updated.', data: { user } });
+};
 
 const updateUserPassword = async (req, res) => {
-    const { id } = req.user;
-    const { password } = req.body;
-    try {
-        const isValid = inputHandler.checkPassword(password);
-        if (!isValid) {
-            return res.status(400).json({ message: 'Invalid format.' });
-        }
-        await userService.updateUserPassword({
-            id: id,
-            password: password
-        });
-        res.status(200).json({ message: 'Password was successfully updated.' });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'An error occurred in the server.' });
-    }
-}
+	await userService.updatePassword(req.user.id, req.user.sessionId, req.body ?? {});
+	sendSuccess(res, 200, { message: 'Password was successfully updated.' });
+};
 
-const updateUserProfilePicture = async (req, res) => {
-    const { id } = req.user;
-    const { profilePictureUrl } = req.body;
-    try {
-        const user = await userService.getUser(id);
-        if (!user) {
-            return res.status(404).json({ message: 'User not found.'});
-        }
-        const updatedProfilePictureUrl = await userService.updateUserProfilePicture({
-            id: id,
-            profilePictureUrl: profilePictureUrl
-        });
-        res.status(200).json({
-            message: 'Profile picture was successfully updated.',
-            data: updatedProfilePictureUrl
-        });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'An error occurred in the server.' });
-    }
-}
+const updateUserTwoFactor = async (req, res) => {
+	const user = await userService.updateTwoFactor(req.user.id, req.body ?? {});
+	sendSuccess(res, 200, { message: `Two-factor authentication was successfully ${user.two_factor_enabled ? 'enabled' : 'disabled'}.`, data: { user } });
+};
 
 const deleteUser = async (req, res) => {
-    const { id } = req.user;
-    try {
-        const user = await userService.getUser(id);
-        if (!user) {
-            return res.status(404).json({ message: 'User not found.'});
-        }
-        await userService.deleteUser(id);
-        res.status(200).json({ message: 'user was successfully deleted.' });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'An error occurred in the server.' });
-    }
-}
+	await userService.deleteUser(req.user.id);
+	sendSuccess(res, 200, { message: 'User was successfully deleted.' });
+};
 
-export { getUser, updateUserName, updateUserEmail, updateUserPassword, updateUserProfilePicture, deleteUser };
+const getAccessLogs = async (req, res) => {
+	sendSuccess(res, 200, { data: await accessService.listAccessLogs(req.user.id, req.query) });
+};
+
+const getSessions = async (req, res) => {
+	sendSuccess(res, 200, { data: { sessions: await accessService.listSessions(req.user.id, req.user.sessionId) } });
+};
+
+const deleteSession = async (req, res) => {
+	await accessService.revokeSession(req.user.id, req.user.sessionId, req.params.id);
+	sendSuccess(res, 200, { message: 'Session was successfully signed out.' });
+};
+
+export { getUser, updateUserName, updateUserEmail, updateUserPassword, updateUserTwoFactor, deleteUser, getAccessLogs, getSessions, deleteSession };

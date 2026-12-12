@@ -1,194 +1,85 @@
-import pool from '../db/pool.js';
+import knex from '../config/database.js';
 
-class User {
-    constructor(
-        id,
-        name,
-        email,
-        password,
-        profilePictureUrl,
-        createdAt,
-        modifiedAt
-    ) {
-        this.id = id;
-        this.name = name;
-        this.email = email;
-        this.password = password;
-        this.profilePictureUrl = profilePictureUrl;
-        this.createdAt = createdAt;
-        this.modifiedAt = modifiedAt;
-    }
+// `users` is also the app's `profile` entity (id, name, email, version, created_at, updated_at). The API's user
+// object adds two_factor_enabled. password_hash is only read through findAuthByEmail / findCredentialsById.
+const USER_COLUMNS = ['id', 'name', 'email', 'version', 'two_factor_enabled', 'created_at', 'updated_at'];
 
-    static async findById(id) {
-        const connection = await pool.getConnection();
-        try {
-            const [rows, fields] = await connection.execute(
-                'SELECT * FROM users WHERE public_id = ? LIMIT 1',
-                [id]
-            );
-            if (rows.length === 0) {
-                return null;
-            }
-            return new User(
-                rows[0].public_id,
-                rows[0].name,
-                rows[0].email,
-                rows[0].password,
-                rows[0].profile_picture_url,
-                rows[0].created_at,
-                rows[0].modified_at
-            );
-        } catch (error) {
-            throw error;
-        } finally {
-            connection.release();
-        }
-    }
+/** Everything sign-in needs to decide what happens next. */
+const AUTH_COLUMNS = ['id', 'name', 'email', 'created_at', 'password_hash', 'email_verified_at', 'two_factor_enabled'];
 
-    static async findByEmail(email) {
-        const connection = await pool.getConnection();
-        try {
-            const [rows, fields] = await connection.execute(
-                'SELECT * FROM users WHERE `email` = ? LIMIT 1',
-                [email]
-            );
-            if (rows.length === 0) {
-                return null;
-            }
-            return new User(
-                rows[0].public_id,
-                rows[0].name,
-                rows[0].email,
-                rows[0].password,
-                rows[0].profile_picture_url,
-                rows[0].created_at,
-                rows[0].modified_at
-            );
-        } catch (error) {
-            throw error;
-        } finally {
-            connection.release();
-        }
-    }
+const findProfile = async (userId, db = knex) => (await db('users').where({ id: userId }).first(USER_COLUMNS)) ?? null;
 
-    static async create(user) {
-        const connection = await pool.getConnection();
-        try {
-            await connection.beginTransaction();
-            const [result] = await connection.execute(
-                'CALL create_user (?, ?, ?, ?)',
-                [
-                    user.id,
-                    user.name,
-                    user.email, 
-                    user.password
-                ]
-            );
-            await connection.commit();
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
-    }
+/** For sign-in, OTPs and registration, by (normalized) email. */
+const findAuthByEmail = async (email, db = knex) => (await db('users').where({ email }).first(AUTH_COLUMNS)) ?? null;
 
-    static async updateName(user) {
-        const connection = await pool.getConnection();
-        try {
-            await connection.beginTransaction();
-            const [result] = await connection.execute(
-                'CALL update_user_name (?, ?)',
-                [
-                    user.id,
-                    user.name
-                ]
-            );
-            await connection.commit();
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
-    }
+const findAuthById = async (userId, db = knex) => (await db('users').where({ id: userId }).first(AUTH_COLUMNS)) ?? null;
 
-    static async updateEmail(user) {
-        const connection = await pool.getConnection();
-        try {
-            await connection.beginTransaction();
-            const [result] = await connection.execute(
-                'CALL update_user_email (?, ?)',
-                [
-                    user.id,
-                    user.email
-                ]
-            );
-            await connection.commit();
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
-    }
+const findCredentialsById = async (userId, db = knex) => (await db('users').where({ id: userId }).first('id', 'password_hash')) ?? null;
 
-    static async updatePassword(user) {
-        const connection = await pool.getConnection();
-        try {
-            await connection.beginTransaction();
-            const [result] = await connection.execute(
-                'CALL update_user_password (?, ?)',
-                [
-                    user.id,
-                    user.password
-                ]
-            );
-            await connection.commit();
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
-    }
+/**
+ * Creates an unverified user (email_verified_at NULL): it can't sign in until its email OTP is verified.
+ *
+ * @param {{ id: string, name: string, email: string, password_hash: string }} user
+ * @param {import('knex').Knex} [db]
+ */
+const insert = async (user, db = knex) => {
+	const [created] = await db('users').insert(user).returning(USER_COLUMNS);
+	return created;
+};
 
-    static async updateProfilePicture(user) {
-        const connection = await pool.getConnection();
-        try {
-            await connection.beginTransaction();
-            const [result] = await connection.execute(
-                'CALL update_user_profile_picture (?, ?)',
-                [
-                    user.id,
-                    user.profilePictureUrl
-                ]
-            );
-            await connection.commit();
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
-    }
+/**
+ * Registering again with the email of a user that never verified it replaces the name and password.
+ * Returns null if the user is already verified.
+ */
+const updateUnverified = async (userId, changes, db = knex) => {
+	const [user] = await db('users')
+		.where({ id: userId })
+		.whereNull('email_verified_at')
+		.update({ ...changes, updated_at: knex.fn.now(3) })
+		.returning(USER_COLUMNS);
+	return user ?? null;
+};
 
-    static async delete(id) {
-        const connection = await pool.getConnection();
-        try {
-            await connection.beginTransaction();
-            const [result] = await connection.execute(
-                'CALL delete_user (?)',
-                [id]
-            );
-            await connection.commit();
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
-    }
-}
+/** Returns the user, or null if it was already verified (or doesn't exist). */
+const markEmailVerified = async (userId, db = knex) => {
+	const [user] = await db('users')
+		.where({ id: userId })
+		.whereNull('email_verified_at')
+		.update({ email_verified_at: knex.fn.now(3) })
+		.returning(USER_COLUMNS);
+	return user ?? null;
+};
 
-export default User;
+/**
+ * Updates profile columns (`name`, `email`) and the version. Returns null when the user doesn't exist.
+ *
+ * @param {string} userId
+ * @param {{ name?: string, email?: string, version: number }} changes
+ * @param {import('knex').Knex} [db]
+ */
+const updateProfile = async (userId, changes, db = knex) => {
+	const [profile] = await db('users')
+		.where({ id: userId })
+		.update({ ...changes, updated_at: knex.fn.now(3) })
+		.returning(USER_COLUMNS);
+	return profile ?? null;
+};
+
+const updatePasswordHash = async (userId, passwordHash, db = knex) => db('users').where({ id: userId }).update({ password_hash: passwordHash });
+
+const setTwoFactor = async (userId, enabled, db = knex) => {
+	const [user] = await db('users').where({ id: userId }).update({ two_factor_enabled: enabled }).returning(USER_COLUMNS);
+	return user ?? null;
+};
+
+/** Deletes the user; every synced row, session, OTP and sync record cascades. */
+const remove = async (userId, db = knex) => db('users').where({ id: userId }).del();
+
+/** Deletes registrations whose email was never verified (they own no data). For the maintenance job. */
+const removeStaleUnverified = async (olderThanDays, db = knex) =>
+	db('users')
+		.whereNull('email_verified_at')
+		.andWhere('created_at', '<', knex.raw('now() - make_interval(days => ?)', [olderThanDays]))
+		.del();
+
+export { findProfile, findAuthByEmail, findAuthById, findCredentialsById, insert, updateUnverified, markEmailVerified, updateProfile, updatePasswordHash, setTwoFactor, remove, removeStaleUnverified };
