@@ -1,28 +1,43 @@
 {
-  "name": "fundsy-api",
-  "version": "1.0.0",
-  "description": "",
-  "license": "UNLICENSED",
-  "author": {
-    "name": "Reñer Rabanillo",
-    "email": "rener.g.rabanillo01@gmail.com"
-  },
-  "type": "module",
-  "main": "app.js",
-  "scripts": {
-    "start": "node app.js",
-    "dev": "nodemon app.js"
-  },
-  "dependencies": {
-    "bcrypt": "^6.0.0",
-    "cookie-parser": "^1.4.7",
-    "dotenv": "^17.4.2",
-    "express": "^5.2.1",
-    "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.22.3",
-    "uuid": "^14.0.0"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
-  }
+	"name": "fundsy-api",
+	"version": "1.0.0",
+	"description": "",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/rener-rabanillo/fundsy-api.git"
+	},
+	"author": "Reñer Rabanillo <rener.g.rabanillo01@gmail.com>",
+	"type": "module",
+	"main": "app.js",
+	"scripts": {
+		"start": "node --env-file=.env app.js",
+		"dev": "nodemon --exec node --env-file=.env app.js",
+		"lint": "eslint .",
+		"lint:fix": "eslint . --fix",
+		"prettier": "prettier --write '**/*.{js,json,md}'",
+		"prettier:check": "prettier --check '**/*.{js,json,md}'",
+		"db:migrate": "node --env-file=.env node_modules/knex/bin/cli.js --knexfile database/knexfile.js migrate:latest",
+		"db:rollback": "node --env-file=.env node_modules/knex/bin/cli.js --knexfile database/knexfile.js migrate:rollback",
+		"db:status": "node --env-file=.env node_modules/knex/bin/cli.js --knexfile database/knexfile.js migrate:status",
+		"db:make": "node --env-file=.env node_modules/knex/bin/cli.js --knexfile database/knexfile.js migrate:make"
+	},
+	"dependencies": {
+		"bcrypt": "^6.0.0",
+		"express": "^5.2.1",
+		"jsonwebtoken": "^9.0.3",
+		"knex": "^3.3.0",
+		"nodemailer": "^10.6.6",
+		"pg": "^8.22.0",
+		"uuid": "^14.0.1"
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@eslint/json": "^2.0.1",
+		"@eslint/markdown": "^8.0.3",
+		"eslint": "^10.8.1",
+		"globals": "^17.11.0",
+		"nodemon": "^3.1.14",
+		"prettier": "^3.9.6"
+	}
 }
