@@ -22,14 +22,19 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends python3 tini \
 	&& rm -rf /var/lib/apt/lists/*
 
+# The venv comes first on PATH, so even the default `python3` (used when PYTHON_BIN is unset or set to an empty value
+# on the platform, e.g. copied from .env.example) is the interpreter that has NumPy.
 ENV NODE_ENV=production \
 	HOST=0.0.0.0 \
 	PORT=10000 \
+	PATH=/opt/venv/bin:$PATH \
 	PYTHON_BIN=/opt/venv/bin/python \
 	PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app
 COPY --from=python-deps /opt/venv /opt/venv
+# Fail the build, not the first risk analysis, if the risk engine's Python can't load NumPy.
+RUN python3 -c "import numpy"
 COPY --from=node-deps /app/node_modules ./node_modules
 COPY package.json package-lock.json app.js ./
 COPY src ./src
