@@ -1,0 +1,30 @@
+{
+  "seed": "00c0ffee12345678",
+  "simulations": 10000,
+  "horizon_months": 12,
+  "start_month": "2027-01",
+  "cash": 9000000,
+  "cash_interest_rate": 2.5,
+  "assets": 5000000,
+  "static_net_worth": 0,
+  "credit": { "owed": 1500000, "limit": 10000000 },
+  "income_history": [6000000, 6000000, 6200000, 5900000, 6000000, 6500000],
+  "debts": [
+    { "key": "d1", "kind": "loan", "owed": 30000000, "annual_rate": 9, "principal": 50000000, "term_months": 60, "elapsed_months": 24 },
+    { "key": "d2", "kind": "liability", "owed": 2000000, "annual_rate": 0, "due_month_index": 5 }
+  ],
+  "categories": [
+    { "key": "c1", "history": [1500000, 1700000, 1600000, 1800000, 1550000, 1650000], "budget": 1600000 },
+    { "key": "c2", "history": [800000, 950000, 700000, 1200000, 900000, 850000], "budget": 900000 },
+    { "key": "c3", "history": [500000, 0, 300000, 1500000, 200000, 400000], "budget": null }
+  ],
+  "goals": [
+    { "key": "g1", "type": "fixed", "target": 20000000, "funded": 5000000, "due_month_index": 9 },
+    { "key": "g2", "type": "variable", "target": 10000000, "funded": 0, "due_month_index": null }
+  ],
+  "assumptions": {
+    "income_stability": "stable", "income_loss_risk": "medium", "emergency_frequency": "occasional", "emergency_size": null,
+    "inflation_rate": 4, "asset_return": "moderate", "debt_strategy": "avalanche", "extra_debt_payment": 500000,
+    "goal_surplus_share": 0.5, "credit_card_annual_rate": 36, "income_change": null
+  }
+}
