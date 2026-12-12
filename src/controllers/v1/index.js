@@ -3,3 +3,7 @@ export * as userController from './user.controller.js';
 export * as accountController from './account.controller.js';
 export * as categoryController from './category.controller.js';
 export * as transactionController from './transaction.controller.js';
+export * as syncController from './sync.controller.js';
+export * as aiController from './ai.controller.js';
+export * as chatController from './chat.controller.js';
+export * as riskAnalysisController from './riskAnalysis.controller.js';
