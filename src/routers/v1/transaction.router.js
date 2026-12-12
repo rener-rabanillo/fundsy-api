@@ -1,5 +1,5 @@
 import express from 'express';
-import { transactionController } from '../../controllers/v1';
+import { transactionController } from '../../controllers/v1/index.js';
 
 const router = express.Router();
 
@@ -9,7 +9,7 @@ router.get('/:id', transactionController.getTransaction);
 
 router.post('/', transactionController.createTransaction);
 
-router.put('/:id', transactionController.updateTransaction);
+router.patch('/:id', transactionController.updateTransaction);
 
 router.delete('/:id', transactionController.deleteTransaction);
 

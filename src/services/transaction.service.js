@@ -1,48 +1,23 @@
-import { generateUuid } from '../utils/crypto.handler.js';
-import Transaction from '../models/transaction.model.js';
+import * as transactionModel from '../models/transaction.model.js';
+import { createRecordService } from './record.service.js';
+import { unprocessable } from '../utils/http.error.js';
 
-const getTransactions = async (userId) => {
-    try {
-        return await Transaction.findAll(userId);
-    } catch (error) {
-        throw error;
-    }
-}
+// A transfer is two transaction legs plus a `transfers` row, written together. This endpoint edits single rows,
+// so transfer legs are left to sync, where the app pushes all three.
+const transfersNotSupported = () => unprocessable('TRANSFERS_NOT_SUPPORTED', 'Transfer legs are written through sync, not this endpoint.');
 
-const getTransaction = async (id) => {
-    try {
-        return await Transaction.findById(id);
-    } catch (error) {
-        throw error;
-    }
-}
+const validate = (next, current) => {
+	if (next.kind === 'transfer' || current?.kind === 'transfer') {
+		throw transfersNotSupported();
+	}
+};
 
-const createTransaction = async (data) => {
-    try {
-        const id = generateUuid();
-        data.id = id;
-        await Transaction.create(data);
-        return await Transaction.findById(id);
-    } catch (error) {
-        throw error;
-    }
-}
+const beforeRemove = async ({ record }) => {
+	if (record.kind === 'transfer') {
+		throw transfersNotSupported();
+	}
+};
 
-const updateTransaction = async (data) => {
-    try {
-        await Transaction.update(data);
-        return await Transaction.findById(data.id);
-    } catch (error) {
-        throw error;
-    }
-}
+const { list, get, create, update, remove } = createRecordService({ model: transactionModel, entityType: 'transaction', label: 'Transaction', validate, beforeRemove });
 
-const deleteTransaction = async (id) => {
-    try {
-        await Transaction.delete(id);
-    } catch (error) {
-        throw error;
-    }
-}
-
-export { getTransactions, getTransaction, createTransaction, updateTransaction, deleteTransaction };
+export { list, get, create, update, remove };

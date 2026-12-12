@@ -1,5 +1,5 @@
 import express from 'express';
-import { accountController } from '../../controllers/v1';
+import { accountController } from '../../controllers/v1/index.js';
 
 const router = express.Router();
 
@@ -9,7 +9,7 @@ router.get('/:id', accountController.getAccount);
 
 router.post('/', accountController.createAccount);
 
-router.put('/:id', accountController.updateAccount);
+router.patch('/:id', accountController.updateAccount);
 
 router.delete('/:id', accountController.deleteAccount);
 

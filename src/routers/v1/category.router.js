@@ -1,5 +1,5 @@
 import express from 'express';
-import { categoryController } from '../../controllers/v1';
+import { categoryController } from '../../controllers/v1/index.js';
 
 const router = express.Router();
 
@@ -9,7 +9,7 @@ router.get('/:id', categoryController.getCategory);
 
 router.post('/', categoryController.createCategory);
 
-router.put('/:id', categoryController.updateCategory);
+router.patch('/:id', categoryController.updateCategory);
 
 router.delete('/:id', categoryController.deleteCategory);
 
