@@ -268,7 +268,7 @@ const verifyOtp = async ({ identifier, purpose, otp }, userAgent) => {
 
 /**
  * Sets a new password with a verification token from verifyOtp (password_reset). The token works once. Every
- * session is signed out.
+ * session is signed out. The current password is refused (422 SAME_PASSWORD) without using the token.
  *
  * @param {{ verification_token?: unknown, new_password?: unknown }} input
  */
@@ -285,6 +285,15 @@ const resetPassword = async ({ verification_token: verificationToken, new_passwo
 	}
 	if (!checkPassword(newPassword)) {
 		throw unprocessable('WEAK_PASSWORD', PASSWORD_RULE);
+	}
+
+	// Checked before the token is used, so the user can pick another password with the same token.
+	const credentials = await userModel.findCredentialsById(payload.sub);
+	if (!credentials) {
+		throw invalidToken();
+	}
+	if (await comparePassword(newPassword, credentials.password_hash)) {
+		throw unprocessable('SAME_PASSWORD', 'The new password cannot be the same as the old password.');
 	}
 
 	const passwordHash = await hashPassword(newPassword);
