@@ -11,8 +11,11 @@ import { unprocessable } from '../utils/http.error.js';
 // null), in the shape `ReceiptInterpretationModel.fromJson` reads (../fundsy/lib/features/receipts/data/models/).
 
 const MAX_TEXT_LENGTH = 8000;
+// A long receipt keeps its top (the merchant, the date) and its bottom (the totals).
+const TEXT_HEAD_LENGTH = 3000;
 const MAX_ACCOUNTS = 100;
 const MAX_CATEGORIES = 200;
+const MAX_NAME_LENGTH = 50;
 const MAX_DESCRIPTION_LENGTH = 50;
 const ACCOUNT_TYPES = new Set(['cash', 'credit', 'asset', 'liability', 'loan']);
 const CATEGORY_TYPES = new Set(['expense', 'income']);
@@ -20,24 +23,42 @@ const LANGUAGES = { en: 'English', fil: 'Filipino' };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
+// What the model may write instead: a space for the T, no seconds, fractions, an offset or Z (all read as local).
+const LOOSE_DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/;
 
 const invalid = (field) => unprocessable('INVALID_RECEIPT_REQUEST', `Invalid value for ${field}.`, { field });
 
-const isName = (value) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 50;
-
-/** A list of `{ id, name, type }` choices, ids lower-cased. */
+/**
+ * A list of `{ id, name, type }` choices, ids lower-cased. One unusable entry or a long name must not cost the user
+ * the whole scan: such entries are skipped, names are cut to MAX_NAME_LENGTH and the list to [max] entries.
+ */
 const readChoices = (value, field, types, max) => {
-	if (!Array.isArray(value) || value.length > max) {
+	if (!Array.isArray(value)) {
 		throw invalid(field);
 	}
-	return value.map((item) => {
-		if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !UUID_PATTERN.test(item.id) || !isName(item.name) || !types.has(item.type)) {
-			throw invalid(field);
+	const choices = [];
+	for (const item of value) {
+		if (choices.length === max) {
+			break;
 		}
-		return { id: item.id.toLowerCase(), name: item.name.trim(), type: item.type };
-	});
+		const name = typeof item?.name === 'string' ? item.name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LENGTH).trim() : '';
+		if (typeof item?.id === 'string' && UUID_PATTERN.test(item.id) && name !== '' && types.has(item.type)) {
+			choices.push({ id: item.id.toLowerCase(), name, type: item.type });
+		}
+	}
+	return choices;
+};
+
+/** The receipt text, at most MAX_TEXT_LENGTH characters: a longer one keeps its start and its end. */
+const readText = (value) => {
+	const text = typeof value === 'string' ? value.trim() : '';
+	if (text.length <= MAX_TEXT_LENGTH) {
+		return text;
+	}
+	const gap = '\n…\n';
+	return `${text.slice(0, TEXT_HEAD_LENGTH)}${gap}${text.slice(text.length - (MAX_TEXT_LENGTH - TEXT_HEAD_LENGTH - gap.length))}`;
 };
 
 /**
@@ -46,8 +67,8 @@ const readChoices = (value, field, types, max) => {
  * @param {Record<string, unknown>} body
  */
 const readRequest = (body) => {
-	const text = typeof body.text === 'string' ? body.text.trim() : '';
-	if (text.length === 0 || text.length > MAX_TEXT_LENGTH) {
+	const text = readText(body.text);
+	if (text.length === 0) {
 		throw invalid('text');
 	}
 	if (typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency)) {
@@ -125,12 +146,17 @@ const readAmount = (value) => {
 	return /^0\.00$/.test(amount) ? null : amount;
 };
 
-/** A local date-time no later than [now]; a bare date gets midnight. */
+/**
+ * A local date-time no later than [now]; a bare date gets midnight. `2026-12-11 12:48`, fractions of a second and a
+ * trailing offset or `Z` are read as that wall-clock time: the receipt prints local time.
+ */
 const readOccurredAt = (value, now) => {
 	if (typeof value !== 'string') {
 		return null;
 	}
-	const text = DATE_PATTERN.test(value.trim()) ? `${value.trim()}T00:00:00` : value.trim();
+	const trimmed = value.trim();
+	const loose = LOOSE_DATE_TIME_PATTERN.exec(trimmed);
+	const text = DATE_PATTERN.test(trimmed) ? `${trimmed}T00:00:00` : loose ? `${loose[1]}T${loose[2]}${loose[3] ?? ':00'}` : trimmed;
 	if (!LOCAL_DATE_TIME_PATTERN.test(text)) {
 		return null;
 	}
@@ -160,14 +186,26 @@ const readChoice = (value, choices, type) => {
 	return choice && (!type || choice.type === type) ? choice.id : null;
 };
 
+const ANSWER_KEYS = ['type', 'occurred_at', 'amount', 'description', 'account_id', 'category_id'];
+
 /**
  * Keeps only what the app can use from the model's answer.
  *
- * @param {Record<string, unknown>} answer
+ * @param {Record<string, unknown>} raw
  * @param {ReturnType<typeof readRequest>} request
  */
-const readAnswer = (answer, request) => {
-	const type = answer.type === 'outflow' || answer.type === 'inflow' ? answer.type : null;
+const readAnswer = (raw, request) => {
+	// The object asked for, or the same object wrapped in one key (`{ "transaction": { … } }`).
+	const values = Object.values(raw);
+	const wrapped = values.length === 1 && values[0] && typeof values[0] === 'object' && !Array.isArray(values[0]) ? values[0] : null;
+	const answer = !ANSWER_KEYS.some((key) => Object.hasOwn(raw, key)) && wrapped ? wrapped : raw;
+
+	const named = typeof answer.type === 'string' ? answer.type.trim().toLowerCase() : null;
+	let type = named === 'outflow' || named === 'inflow' ? named : null;
+	// No usable type: a listed category tells it (an expense is an outflow, an income an inflow).
+	const category = readChoice(answer.category_id, request.categories);
+	const categoryOf = category ? request.categories.find((item) => item.id === category) : null;
+	type ??= categoryOf ? (categoryOf.type === 'income' ? 'inflow' : 'outflow') : null;
 	const categoryType = type === 'outflow' ? 'expense' : type === 'inflow' ? 'income' : null;
 	return {
 		type,
@@ -176,7 +214,7 @@ const readAnswer = (answer, request) => {
 		description: readDescription(answer.description),
 		account_id: readChoice(answer.account_id, request.accounts),
 		// Without a type the category can't be checked against it, so it isn't trusted either.
-		category_id: categoryType ? readChoice(answer.category_id, request.categories, categoryType) : null
+		category_id: categoryType && categoryOf?.type === categoryType ? category : null
 	};
 };
 

@@ -103,7 +103,7 @@ src/
   - `POST /login` `{ email, password }` → 200 `data: { user, tokens }`, or, with two-factor on, `data: { two_factor_required: true, expires_in_seconds, resend_after_seconds }` and an emailed code.
   - `POST /otp/request` `{ identifier, channel: 'email', purpose }` → 200 delivery info (same answer whether or not the account exists). `purpose` = `verify_email` | `password_reset` | `two_factor_authentication`.
   - `POST /otp/verify` `{ identifier, purpose, otp }` → `verify_email`: 201 `{ user, tokens }`; `two_factor_authentication`: 200 `{ user, tokens }`; `password_reset`: 200 `{ verification_token, expires_in_seconds: 600 }`.
-  - `POST /password/reset` `{ verification_token, new_password }` (single use; signs out every session).
+  - `POST /password/reset` `{ verification_token, new_password }` → 200 (single use; signs out every session). 422 `INVALID_VERIFICATION_TOKEN`, `WEAK_PASSWORD`, or `SAME_PASSWORD` (the current password; the token stays usable).
   - `POST /refresh` `{ refresh_token }` → `data: { tokens }` (rotates the refresh token); `POST /logout` `{ refresh_token }`.
   - `user` = `{ id, name, email, created_at }`; `tokens` = `{ access_token, refresh_token, token_type: 'Bearer' }`.
 - `/api/v1/user`: `GET /` (profile), `PATCH /name` `{ name, version }`, `PATCH /email` `{ email, current_password, version }`, `PATCH /password` `{ current_password, new_password }` (signs out every other session), `PATCH /two-factor` `{ enabled, current_password }`, `DELETE /`. Responses carry `data: { user }`. Also `GET /access-logs?limit=&before=`, `GET /sessions` and `DELETE /sessions/:id` (2026-12-12, see `api.md`).
