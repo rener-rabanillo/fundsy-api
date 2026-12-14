@@ -35,7 +35,7 @@ const findMoneyBag = async (userId, db = knex) => {
 };
 
 /**
- * Income received and expenses spent per month from `fromMonth` ('YYYY-MM') on, on on-budget accounts and
+ * Income received and expenses spent per month from `fromMonth` ('YYYY-MM') on, on on-budget (cash) accounts and
  * categorized entries only (the app's Home summary rule: refunds lower spending, uncategorized transfers and
  * opening balances count as neither).
  *
@@ -50,7 +50,7 @@ const findMonthlyTotals = async (userId, fromMonth, db = knex) => {
 			this.on('c.user_id', 't.user_id').andOn('c.id', 't.category_id');
 		})
 		.where('t.user_id', userId)
-		.whereIn('a.type', ['cash', 'credit'])
+		.where('a.type', 'cash')
 		.andWhere('t.occurred_at', '>=', knex.raw("to_date(?, 'YYYY-MM')", [fromMonth]))
 		.groupByRaw("to_char(t.occurred_at, 'YYYY-MM')")
 		.orderBy('month')

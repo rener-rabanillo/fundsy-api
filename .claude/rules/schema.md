@@ -581,7 +581,7 @@ Same logic as the app's views, grouped by `user_id` and always queried with `WHE
 CREATE VIEW all_accounts AS
 SELECT
   a.user_id, a.id, a.type, a.name, a.icon, a.color, a.is_closed, a.version, a.created_at, a.updated_at,
-  a.type IN ('cash', 'credit') AS is_on_budget,
+  a.type = 'cash' AS is_on_budget,  -- credit left the budget on 2026-12-14
   COALESCE(b.balance, 0)::bigint AS balance,
   ca.earned_interest_enabled, ca.annual_interest_rate, ca.withholding_tax, ca.required_daily_balance,
   ca.day_count_convention, ca.payout_cycle, ca.interest_start_date, ca.interest_category_id,
@@ -610,7 +610,7 @@ SELECT
 FROM transactions t
 JOIN accounts a ON a.user_id = t.user_id AND a.id = t.account_id
 JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
-WHERE a.type IN ('cash', 'credit') AND c.type = 'expense'
+WHERE a.type = 'cash' AND c.type = 'expense'
 GROUP BY t.user_id, t.category_id, to_char(t.occurred_at, 'YYYY-MM');
 
 -- Money available to assign: income-categorized or opening-balance credits into on-budget cash accounts,

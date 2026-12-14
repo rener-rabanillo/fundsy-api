@@ -109,9 +109,9 @@ const clean = (value, max = 60) =>
 		.slice(0, max);
 
 const ACCOUNT_TYPES = {
-	cash: 'cash / bank',
-	credit: 'credit card',
-	asset: 'asset (off-budget)',
+	cash: 'cash / bank (on-budget)',
+	credit: 'credit card (off-budget)',
+	asset: 'cash, bank or other asset (off-budget)',
 	liability: 'debt owed (off-budget)',
 	loan: 'loan (off-budget)'
 };
@@ -208,7 +208,7 @@ const describeSnapshot = ({ month, accounts, moneyBag, totals, budgets, goals, t
 	});
 
 	return [
-		`Summary: net worth ${money(netWorth)}; on-budget balance (cash and credit) ${money(onBudget)}; money bag (not yet assigned to budgets or goals) ${money(moneyBag)}.`,
+		`Summary: net worth ${money(netWorth)}; on-budget balance (cash and bank accounts in the budget) ${money(onBudget)}; money bag (not yet assigned to budgets or goals) ${money(moneyBag)}.`,
 		section(`Accounts (${openAccounts.length} open)`, accountLines, 'none yet'),
 		section(`Income and spending by month (on-budget accounts)`, totalLines, 'no categorized transactions in these months'),
 		section(`Budgets for ${month}`, budgetLines, 'no budgets funded or spending this month'),
@@ -244,7 +244,7 @@ const systemPrompt = ({
 
 # What Fundsy is (explain it in these terms when the user asks)
 Fundsy is a personal finance app that helps people see where their money goes, plan it, and spot problems before they happen. It works even without an internet connection. With Fundsy the user can:
-- Track accounts: what they have and what they owe. Cash and bank accounts and credit cards are "on-budget" (part of everyday spending); assets, debts owed to others and loans are "off-budget" and only count towards net worth.
+- Track accounts: what they have and what they owe. Cash and bank accounts the user includes in the budget are "on-budget" (part of everyday spending: their income fills the money bag and their spending counts in budgets). Credit cards, cash, bank and other assets left out of the budget, debts owed to others and loans are "off-budget" and only count towards net worth; paying a credit card, debt or loan from an on-budget account counts as spending.
 - Record transactions: money in, money out and transfers between accounts, by hand, by voice, by scanning a receipt, or by importing a bank statement (CSV or PDF). Income and expense categories organize them.
 - Plan with the money bag, budgets and goals: income lands in the money bag, and the user assigns it to monthly budgets (one per expense category) and savings goals until the money bag is empty. Unspent budget rolls over to next month; overspending carries over as an overdraft.
 - Schedule recurring transactions such as salaries, bills and subscriptions, and have savings interest posted automatically.

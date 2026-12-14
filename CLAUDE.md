@@ -9,7 +9,7 @@ The back end of **Fundsy**, a personal finance mobile app (Flutter, Android) wit
 ## Domain rules (from the app, settled there)
 
 - **Debit = money out, credit = money in**, from the user's point of view. For every account type, **balance = Σcredit − Σdebit**. It is derived and never stored. Credit, liability and loan balances are negative while money is owed.
-- Accounts: `cash` and `credit` are **on-budget**; `asset`, `liability` and `loan` are **off-budget** (net worth only). Accounts are _closed_ (`is_closed`), categories are _hidden_ (`is_hidden`), not deleted.
+- Accounts: only `cash` is **on-budget**; `asset` (a cash or bank account the user left out of the budget), `credit`, `liability` and `loan` are **off-budget** (net worth only). Credit cards left the budget on 2026-12-14 (user; migration `20261214090000_make_credit_accounts_off_budget`), so card purchases don't count as budget spending and paying a card from a cash account is an expense-categorized transfer. Accounts are _closed_ (`is_closed`), categories are _hidden_ (`is_hidden`), not deleted.
 - Money is **integer minor units** with **no currency column**. The currency is one app-wide user preference (`user_preferences.currency_code`). Changing it relabels amounts and doesn't convert them.
 - **Derived values are never stored**: account balances, budget spending and the money bag come from the views `all_accounts`, `category_monthly_spending` and `money_bag`.
 - Deletes are **hard deletes** (no `deleted_at` / `archived_at`). A delete reaches the server as a sync `delete` operation and is recorded as a tombstone in `sync_changes`.
@@ -115,7 +115,7 @@ src/
 
 ### Database
 
-The PostgreSQL schema **mirrors the app's SQLite schema** (`../fundsy/lib/core/database/database_schema.dart`, version 3), table by table and column by column, plus `user_id` on every synced row and server-only tables (`users`, `sessions`, `user_preferences`, `sync_changes`, `sync_operations`, `otp_codes`, `rate_limits`, `access_logs`, `risk_analyses`). It is built by the migrations in `database/migrations/` (2026-12-12, never run against a shared database yet). The schema, type mapping and constraints are in `.claude/rules/schema.md`. Database and Knex conventions are in `.claude/rules/database.md`.
+The PostgreSQL schema **mirrors the app's SQLite schema** (`../fundsy/lib/core/database/database_schema.dart`, version 5), table by table and column by column, plus `user_id` on every synced row and server-only tables (`users`, `sessions`, `user_preferences`, `sync_changes`, `sync_operations`, `otp_codes`, `rate_limits`, `access_logs`, `risk_analyses`). It is built by the migrations in `database/migrations/` (2026-12-12, never run against a shared database yet). The schema, type mapping and constraints are in `.claude/rules/schema.md`. Database and Knex conventions are in `.claude/rules/database.md`.
 
 Synced tables: `categories`, `accounts` (+ subtypes `cash_accounts`, `credit_accounts`, `liability_accounts`, `loan_accounts`), `monthly_budget_allocations`, `goals`, `scheduled_transactions`, `transactions`, `transfers`, `reminders`. The app's `profile` entity maps to `users`, `preferences` to `user_preferences`. The app's device-local tables (`notifications`, `scheduled_notifications`, `sync_outbox`) are **not** mirrored.
 
