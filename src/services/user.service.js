@@ -95,8 +95,14 @@ const updateTwoFactor = async (userId, { enabled, current_password: currentPassw
 	return user;
 };
 
-/** Deletes the user and, by cascade, all of their data and sessions. */
-const deleteUser = async (userId) => {
+/**
+ * Deletes the user and, by cascade, all of their data and sessions. It can't be undone, so the current password is
+ * required (403 `INCORRECT_PASSWORD`), like the other account changes.
+ *
+ * @param {{ current_password?: unknown }} input
+ */
+const deleteUser = async (userId, { current_password: currentPassword }) => {
+	await assertPassword(userId, currentPassword);
 	const deleted = await userModel.remove(userId);
 	if (deleted === 0) {
 		throw notFound('User not found.');

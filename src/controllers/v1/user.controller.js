@@ -27,7 +27,7 @@ const updateUserTwoFactor = async (req, res) => {
 };
 
 const deleteUser = async (req, res) => {
-	await userService.deleteUser(req.user.id);
+	await userService.deleteUser(req.user.id, req.body ?? {});
 	sendSuccess(res, 200, { message: 'User was successfully deleted.' });
 };
 
