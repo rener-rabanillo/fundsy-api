@@ -115,7 +115,7 @@ src/
 
 ### Database
 
-The PostgreSQL schema **mirrors the app's SQLite schema** (`../fundsy/lib/core/database/database_schema.dart`, version 5), table by table and column by column, plus `user_id` on every synced row and server-only tables (`users`, `sessions`, `user_preferences`, `sync_changes`, `sync_operations`, `otp_codes`, `rate_limits`, `access_logs`, `risk_analyses`). It is built by the migrations in `database/migrations/` (2026-12-12, never run against a shared database yet). The schema, type mapping and constraints are in `.claude/rules/schema.md`. Database and Knex conventions are in `.claude/rules/database.md`.
+The PostgreSQL schema **mirrors the app's SQLite schema** (`../fundsy/lib/core/database/database_schema.dart`, version 6), table by table and column by column, plus `user_id` on every synced row and server-only tables (`users`, `sessions`, `user_preferences`, `sync_changes`, `sync_operations`, `otp_codes`, `rate_limits`, `access_logs`, `risk_analyses`). It is built by the migrations in `database/migrations/` (2026-12-12, never run against a shared database yet). The schema, type mapping and constraints are in `.claude/rules/schema.md`. Database and Knex conventions are in `.claude/rules/database.md`.
 
 Synced tables: `categories`, `accounts` (+ subtypes `cash_accounts`, `credit_accounts`, `liability_accounts`, `loan_accounts`), `monthly_budget_allocations`, `goals`, `scheduled_transactions`, `transactions`, `transfers`, `reminders`. The app's `profile` entity maps to `users`, `preferences` to `user_preferences`. The app's device-local tables (`notifications`, `scheduled_notifications`, `sync_outbox`) are **not** mirrored.
 
