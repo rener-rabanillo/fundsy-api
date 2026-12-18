@@ -353,17 +353,20 @@ CREATE TABLE monthly_budget_allocations (
   version integer NOT NULL DEFAULT 0,
   created_at timestamptz(3) NOT NULL DEFAULT now(),
   updated_at timestamptz(3) NOT NULL DEFAULT now(),
+  ends_budget boolean NOT NULL DEFAULT false,
+  amount_released bigint NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, id),
   CONSTRAINT uq_monthly_budget_allocations_category_month UNIQUE (user_id, category_id, month),
   FOREIGN KEY (user_id, category_id, category_type) REFERENCES categories (user_id, id, type) ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT check_monthly_budget_allocations_category_type CHECK (category_type = 'expense'),
   CONSTRAINT check_monthly_budget_allocations_month CHECK (month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
   CONSTRAINT check_monthly_budget_allocations_amount_funded CHECK (amount_funded >= 0),
-  CONSTRAINT check_monthly_budget_allocations_version CHECK (version >= 0)
+  CONSTRAINT check_monthly_budget_allocations_version CHECK (version >= 0),
+  CONSTRAINT check_monthly_budget_allocations_amount_released CHECK (amount_released >= 0)
 );
 ```
 
-Only `amount_funded` is stored; spending, carry-over and remaining are derived.
+Only `amount_funded` is stored; spending, carry-over and remaining are derived. **Removing a budget from a month on** (app schema version 6, migration `20261218090000_add_budget_removal_columns`, user 2026-12-18): the app deletes the rows from that month on and, when the budget had earlier months, writes an end row in that month (`ends_budget` true, `amount_funded` 0, `amount_released` = the unspent carry-over given back to the money bag). A category has a budget in a month while its latest row up to that month doesn't end it. The carry-over into a month counts from the budget's current period (the first funded month after its latest removal, or every earlier month if it was never removed): funding before the month − `amount_released` up to the month − spending before the month (`financialSnapshot.findBudgets`).
 
 ### goals
 
@@ -581,7 +584,7 @@ Same logic as the app's views, grouped by `user_id` and always queried with `WHE
 CREATE VIEW all_accounts AS
 SELECT
   a.user_id, a.id, a.type, a.name, a.icon, a.color, a.is_closed, a.version, a.created_at, a.updated_at,
-  a.type IN ('cash', 'credit') AS is_on_budget,
+  a.type = 'cash' AS is_on_budget,  -- credit left the budget on 2026-12-14
   COALESCE(b.balance, 0)::bigint AS balance,
   ca.earned_interest_enabled, ca.annual_interest_rate, ca.withholding_tax, ca.required_daily_balance,
   ca.day_count_convention, ca.payout_cycle, ca.interest_start_date, ca.interest_category_id,
@@ -610,7 +613,7 @@ SELECT
 FROM transactions t
 JOIN accounts a ON a.user_id = t.user_id AND a.id = t.account_id
 JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
-WHERE a.type IN ('cash', 'credit') AND c.type = 'expense'
+WHERE a.type = 'cash' AND c.type = 'expense'
 GROUP BY t.user_id, t.category_id, to_char(t.occurred_at, 'YYYY-MM');
 
 -- Money available to assign: income-categorized or opening-balance credits into on-budget cash accounts,
@@ -625,7 +628,7 @@ SELECT
      LEFT JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
      WHERE t.user_id = u.id AND a.type = 'cash' AND t.credit IS NOT NULL
        AND (c.type = 'income' OR t.kind = 'opening_balance'))
-    - (SELECT COALESCE(SUM(amount_funded), 0) FROM monthly_budget_allocations m WHERE m.user_id = u.id)
+    - (SELECT COALESCE(SUM(m.amount_funded - m.amount_released), 0) FROM monthly_budget_allocations m WHERE m.user_id = u.id)
     - (SELECT COALESCE(SUM(amount_funded), 0) FROM goals g WHERE g.user_id = u.id)
   )::bigint AS amount
 FROM users u;

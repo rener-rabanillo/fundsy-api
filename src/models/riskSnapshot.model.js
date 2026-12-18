@@ -35,7 +35,7 @@ const findAccounts = async (userId, db = knex) => {
 };
 
 /**
- * Income received per month in [fromMonth, toMonth] ('YYYY-MM'), on on-budget accounts, income categories only (the
+ * Income received per month in [fromMonth, toMonth] ('YYYY-MM'), on on-budget (cash) accounts, income categories only (the
  * app's Home summary rule: uncategorized transfers and opening balances are not income).
  *
  * @returns {Promise<{ month: string, amount: number }[]>}
@@ -49,7 +49,7 @@ const findMonthlyIncome = async (userId, fromMonth, toMonth, db = knex) => {
 			this.on('c.user_id', 't.user_id').andOn('c.id', 't.category_id');
 		})
 		.where({ 't.user_id': userId, 'c.type': 'income' })
-		.whereIn('a.type', ['cash', 'credit'])
+		.where('a.type', 'cash')
 		.andWhereRaw("to_char(t.occurred_at, 'YYYY-MM') BETWEEN ? AND ?", [fromMonth, toMonth])
 		.groupByRaw("to_char(t.occurred_at, 'YYYY-MM')")
 		.select(knex.raw("to_char(t.occurred_at, 'YYYY-MM') AS month"), knex.raw('(COALESCE(SUM(t.credit), 0) - COALESCE(SUM(t.debit), 0))::bigint AS amount'));
