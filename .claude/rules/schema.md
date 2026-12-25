@@ -366,7 +366,7 @@ CREATE TABLE monthly_budget_allocations (
 );
 ```
 
-Only `amount_funded` is stored; spending, carry-over and remaining are derived. **Removing a budget from a month on** (app schema version 6, migration `20261218090000_add_budget_removal_columns`, user 2026-12-18): the app deletes the rows from that month on and, when the budget had earlier months, writes an end row in that month (`ends_budget` true, `amount_funded` 0, `amount_released` = the unspent carry-over given back to the money bag). A category has a budget in a month while its latest row up to that month doesn't end it. The carry-over into a month counts from the budget's current period (the first funded month after its latest removal, or every earlier month if it was never removed): funding before the month − `amount_released` up to the month − spending before the month (`financialSnapshot.findBudgets`).
+Only `amount_funded` is stored; spending, carry-over and remaining are derived. **Removing a budget from a month on** (app schema version 6, migration `20261218090000_add_budget_removal_columns`, user 2026-12-18): the app deletes the rows from that month on and, when the budget had earlier months, writes an end row in that month (`ends_budget` true, `amount_funded` 0, `amount_released` = the unspent carry-over given back to the money bag). A category has a budget in a month while its latest row up to that month doesn't end it. The carry-over into a month counts from the month the budget was added (its first row, or the first one after its latest removal; user 2026-12-25), so earlier spending isn't charged to it: funding before the month − `amount_released` up to the month − spending before the month (`financialSnapshot.findBudgets`).
 
 ### goals
 

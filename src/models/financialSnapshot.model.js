@@ -35,22 +35,19 @@ const findMoneyBag = async (userId, db = knex) => {
 };
 
 /**
- * Income received and expenses spent per month from `fromMonth` ('YYYY-MM') on, on on-budget (cash) accounts and
- * categorized entries only (the app's Home summary rule: refunds lower spending, uncategorized transfers and
- * opening balances count as neither).
+ * Income received and expenses spent per month from `fromMonth` ('YYYY-MM') on: categorized entries on every account,
+ * never transfers (the app's Home reports rule, `loadReportEntries`, user 2026-12-25: a credit card payment would count
+ * its purchases twice). Refunds lower spending; opening balances count as neither.
  *
  * @returns {Promise<{ month: string, received: number, spent: number }[]>} oldest month first
  */
 const findMonthlyTotals = async (userId, fromMonth, db = knex) => {
 	const rows = await db('transactions as t')
-		.join('accounts as a', function () {
-			this.on('a.user_id', 't.user_id').andOn('a.id', 't.account_id');
-		})
 		.join('categories as c', function () {
 			this.on('c.user_id', 't.user_id').andOn('c.id', 't.category_id');
 		})
 		.where('t.user_id', userId)
-		.where('a.type', 'cash')
+		.whereNot('t.kind', 'transfer')
 		.andWhere('t.occurred_at', '>=', knex.raw("to_date(?, 'YYYY-MM')", [fromMonth]))
 		.groupByRaw("to_char(t.occurred_at, 'YYYY-MM')")
 		.orderBy('month')
@@ -63,27 +60,25 @@ const findMonthlyTotals = async (userId, fromMonth, db = knex) => {
 };
 
 /**
- * SQL for the first month of category `c`'s current budget period as seen from the month bound to `?`: '' until the
- * budget was removed (`ends_budget`), else the first funded month after its latest removal up to then ('9999-99' when
- * there is none). Same rule as the app's `DatabaseSchema.budgetPeriodStart`.
+ * SQL for the first month of category `c`'s current budget period as seen from the month bound to `?`: the month the
+ * budget was added (its first row, or the first one after its latest removal up to then; '9999-99' when there is none),
+ * so earlier spending isn't charged to it. Same rule as the app's `DatabaseSchema.budgetPeriodStart`.
  */
-const budgetPeriodStart = `(CASE WHEN EXISTS (
-	SELECT 1 FROM monthly_budget_allocations e1
-	WHERE e1.user_id = c.user_id AND e1.category_id = c.id AND e1.ends_budget AND e1.month <= ?
-) THEN COALESCE((
+const budgetPeriodStart = `COALESCE((
 	SELECT MIN(s1.month) FROM monthly_budget_allocations s1
-	WHERE s1.user_id = c.user_id AND s1.category_id = c.id AND NOT s1.ends_budget AND s1.month > (
-		SELECT MAX(e2.month) FROM monthly_budget_allocations e2
-		WHERE e2.user_id = c.user_id AND e2.category_id = c.id AND e2.ends_budget AND e2.month <= ?
-	)
-), '9999-99') ELSE '' END)`;
+	WHERE s1.user_id = c.user_id AND s1.category_id = c.id AND NOT s1.ends_budget AND s1.month > COALESCE((
+		SELECT MAX(e1.month) FROM monthly_budget_allocations e1
+		WHERE e1.user_id = c.user_id AND e1.category_id = c.id AND e1.ends_budget AND e1.month <= ?
+	), '')
+), '9999-99')`;
 
 /**
  * Each expense category's budget for `month`: funded this month, carry-over from earlier months of the budget's
  * current period (earlier funding − leftovers a removal gave back − earlier spending; negative = overdraft) and spent
- * this month. Categories with nothing to show are left out.
+ * this month. `has_budget`: the category is a budget in `month` (its latest row up to then doesn't end it); the others
+ * only have spending. Categories with nothing to show are left out.
  *
- * @returns {Promise<{ name: string, is_hidden: boolean, funded: number, carry_over: number, spent: number, remaining: number }[]>}
+ * @returns {Promise<{ name: string, is_hidden: boolean, has_budget: boolean, funded: number, carry_over: number, spent: number, remaining: number }[]>}
  */
 const findBudgets = async (userId, month, db = knex) => {
 	const rows = await db
@@ -94,11 +89,15 @@ const findBudgets = async (userId, month, db = knex) => {
 				.select(
 					'c.name',
 					'c.is_hidden',
+					knex.raw(
+						'COALESCE((SELECT NOT m.ends_budget FROM monthly_budget_allocations m WHERE m.user_id = c.user_id AND m.category_id = c.id AND m.month <= ? ORDER BY m.month DESC LIMIT 1), false) AS has_budget',
+						[month]
+					),
 					knex.raw('COALESCE((SELECT SUM(m.amount_funded) FROM monthly_budget_allocations m WHERE m.user_id = c.user_id AND m.category_id = c.id AND m.month = ?), 0)::bigint AS funded', [month]),
 					knex.raw(
 						`(COALESCE((SELECT SUM(CASE WHEN m.month < ? THEN m.amount_funded ELSE 0 END - m.amount_released) FROM monthly_budget_allocations m WHERE m.user_id = c.user_id AND m.category_id = c.id AND m.month <= ? AND m.month >= ${budgetPeriodStart}), 0)
 						- COALESCE((SELECT SUM(s.amount_spent) FROM category_monthly_spending s WHERE s.user_id = c.user_id AND s.category_id = c.id AND s.month < ? AND s.month >= ${budgetPeriodStart}), 0))::bigint AS carry_over`,
-						[month, month, month, month, month, month, month]
+						[month, month, month, month, month]
 					),
 					knex.raw('COALESCE((SELECT SUM(s.amount_spent) FROM category_monthly_spending s WHERE s.user_id = c.user_id AND s.category_id = c.id AND s.month = ?), 0)::bigint AS spent', [month])
 				)

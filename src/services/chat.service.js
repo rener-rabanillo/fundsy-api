@@ -179,9 +179,13 @@ const describeSnapshot = ({ month, accounts, moneyBag, totals, budgets, goals, t
 	);
 
 	const budgetLines = budgets.slice(0, MAX_BUDGETS).map((budget) => {
+		const name = `${clean(budget.name)}${budget.is_hidden ? ' (hidden)' : ''}`;
+		if (!budget.has_budget) {
+			return `- ${name}: no budget, spent ${money(budget.spent)}`;
+		}
 		const carry = budget.carry_over !== 0 ? `, ${budget.carry_over > 0 ? 'rolled over' : 'overdraft carried'} ${money(Math.abs(budget.carry_over))}` : '';
 		const state = budget.remaining < 0 ? `OVERSPENT by ${money(-budget.remaining)}` : `${money(budget.remaining)} left`;
-		return `- ${clean(budget.name)}${budget.is_hidden ? ' (hidden)' : ''}: funded ${money(budget.funded)}${carry}, spent ${money(budget.spent)}, ${state}`;
+		return `- ${name}: funded ${money(budget.funded)}${carry}, spent ${money(budget.spent)}, ${state}`;
 	});
 
 	const goalLines = goals.slice(0, MAX_GOALS).map((goal) => {
@@ -210,8 +214,8 @@ const describeSnapshot = ({ month, accounts, moneyBag, totals, budgets, goals, t
 	return [
 		`Summary: net worth ${money(netWorth)}; on-budget balance (cash and bank accounts in the budget) ${money(onBudget)}; money bag (not yet assigned to budgets or goals) ${money(moneyBag)}.`,
 		section(`Accounts (${openAccounts.length} open)`, accountLines, 'none yet'),
-		section(`Income and spending by month (on-budget accounts)`, totalLines, 'no categorized transactions in these months'),
-		section(`Budgets for ${month}`, budgetLines, 'no budgets funded or spending this month'),
+		section('Income and spending by month (every account; transfers, card payments included, are not counted)', totalLines, 'no categorized transactions in these months'),
+		section(`Budgets for ${month} (on-budget accounts only)`, budgetLines, 'no budgets funded or spending this month'),
 		section('Goals', goalLines, 'none yet'),
 		section(`Latest ${RECENT_TRANSACTIONS} transactions (date | description | amount | category | account)`, transactionLines, 'none yet'),
 		section('Upcoming scheduled transactions', scheduleLines, 'none')
@@ -244,7 +248,7 @@ const systemPrompt = ({
 
 # What Fundsy is (explain it in these terms when the user asks)
 Fundsy is a personal finance app that helps people see where their money goes, plan it, and spot problems before they happen. It works even without an internet connection. With Fundsy the user can:
-- Track accounts: what they have and what they owe. Cash and bank accounts the user includes in the budget are "on-budget" (part of everyday spending: their income fills the money bag and their spending counts in budgets). Credit cards, cash, bank and other assets left out of the budget, debts owed to others and loans are "off-budget" and only count towards net worth; paying a credit card, debt or loan from an on-budget account counts as spending.
+- Track accounts: what they have and what they owe. Cash and bank accounts the user includes in the budget are "on-budget" (part of everyday spending: their income fills the money bag and their spending counts in budgets). Credit cards, cash, bank and other assets left out of the budget, debts owed to others and loans are "off-budget" and only count towards net worth; paying a credit card, debt or loan from an on-budget account counts as spending in that category's budget, but not in the reports, which count the purchases themselves.
 - Record transactions: money in, money out and transfers between accounts, by hand, by voice, by scanning a receipt, or by importing a bank statement (CSV or PDF). Income and expense categories organize them.
 - Plan with the money bag, budgets and goals: income lands in the money bag, and the user assigns it to monthly budgets (one per expense category) and savings goals until the money bag is empty. Unspent budget rolls over to next month; overspending carries over as an overdraft.
 - Schedule recurring transactions such as salaries, bills and subscriptions, and have savings interest posted automatically.
