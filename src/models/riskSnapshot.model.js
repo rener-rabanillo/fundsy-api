@@ -35,21 +35,18 @@ const findAccounts = async (userId, db = knex) => {
 };
 
 /**
- * Income received per month in [fromMonth, toMonth] ('YYYY-MM'), on on-budget (cash) accounts, income categories only (the
- * app's Home summary rule: uncategorized transfers and opening balances are not income).
+ * Income received per month in [fromMonth, toMonth] ('YYYY-MM'), on every account, income categories only. Transfers are
+ * the user's own money moving (or borrowed money arriving), not income: the app's Home reports rule.
  *
  * @returns {Promise<{ month: string, amount: number }[]>}
  */
 const findMonthlyIncome = async (userId, fromMonth, toMonth, db = knex) => {
 	const rows = await db('transactions as t')
-		.join('accounts as a', function () {
-			this.on('a.user_id', 't.user_id').andOn('a.id', 't.account_id');
-		})
 		.join('categories as c', function () {
 			this.on('c.user_id', 't.user_id').andOn('c.id', 't.category_id');
 		})
 		.where({ 't.user_id': userId, 'c.type': 'income' })
-		.where('a.type', 'cash')
+		.whereNot('t.kind', 'transfer')
 		.andWhereRaw("to_char(t.occurred_at, 'YYYY-MM') BETWEEN ? AND ?", [fromMonth, toMonth])
 		.groupByRaw("to_char(t.occurred_at, 'YYYY-MM')")
 		.select(knex.raw("to_char(t.occurred_at, 'YYYY-MM') AS month"), knex.raw('(COALESCE(SUM(t.credit), 0) - COALESCE(SUM(t.debit), 0))::bigint AS amount'));
@@ -57,12 +54,33 @@ const findMonthlyIncome = async (userId, fromMonth, toMonth, db = knex) => {
 };
 
 /**
- * Net spending per expense category and month in [fromMonth, toMonth] (the `category_monthly_spending` view).
+ * Net spending per expense category and month in [fromMonth, toMonth], split into on-budget (cash) accounts and the
+ * rest (e.g. credit card purchases). Transfers are left out: the engine pays loans, liabilities and cards itself, so
+ * counting past payments as spending would charge them twice.
  *
- * @returns {Promise<{ category_id: string, month: string, amount: number }[]>}
+ * @returns {Promise<{ category_id: string, month: string, on_budget: number, off_budget: number }[]>}
  */
-const findMonthlySpending = async (userId, fromMonth, toMonth, db = knex) =>
-	db('category_monthly_spending').where({ user_id: userId }).andWhereBetween('month', [fromMonth, toMonth]).select('category_id', 'month', 'amount_spent as amount');
+const findMonthlySpending = async (userId, fromMonth, toMonth, db = knex) => {
+	const spentWhere = (condition) => `(COALESCE(SUM(t.debit) FILTER (WHERE ${condition}), 0) - COALESCE(SUM(t.credit) FILTER (WHERE ${condition}), 0))::bigint`;
+	const rows = await db('transactions as t')
+		.join('accounts as a', function () {
+			this.on('a.user_id', 't.user_id').andOn('a.id', 't.account_id');
+		})
+		.join('categories as c', function () {
+			this.on('c.user_id', 't.user_id').andOn('c.id', 't.category_id');
+		})
+		.where({ 't.user_id': userId, 'c.type': 'expense' })
+		.whereNot('t.kind', 'transfer')
+		.andWhereRaw("to_char(t.occurred_at, 'YYYY-MM') BETWEEN ? AND ?", [fromMonth, toMonth])
+		.groupByRaw("t.category_id, to_char(t.occurred_at, 'YYYY-MM')")
+		.select(
+			't.category_id',
+			knex.raw("to_char(t.occurred_at, 'YYYY-MM') AS month"),
+			knex.raw(`${spentWhere("a.type = 'cash'")} AS on_budget`),
+			knex.raw(`${spentWhere("a.type <> 'cash'")} AS off_budget`)
+		);
+	return rows.map((row) => ({ ...row, on_budget: Number(row.on_budget), off_budget: Number(row.off_budget) }));
+};
 
 /** The earliest month with any transaction ('YYYY-MM'), or null. */
 const findFirstActivityMonth = async (userId, db = knex) => {

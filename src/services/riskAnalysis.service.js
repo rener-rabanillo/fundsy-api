@@ -225,20 +225,25 @@ const buildEngineInput = (snapshot, request) => {
 			if (!spendingByCategory.has(row.category_id)) {
 				spendingByCategory.set(row.category_id, new Map());
 			}
-			spendingByCategory.get(row.category_id).set(row.month, row.amount);
+			spendingByCategory.get(row.category_id).set(row.month, row);
 		}
+		// A category's off-budget spending (e.g. on a credit card) is a series of its own, without a budget: it costs
+		// money, but only on-budget spending counts against the budget, as in the app.
 		const candidates = snapshot.categories
-			.map((category) => {
+			.flatMap((category) => {
 				const byMonth = spendingByCategory.get(category.id) ?? new Map();
-				const history = months.map((m) => byMonth.get(m) ?? 0);
-				return { category, history, total: history.reduce((sum, v) => sum + v, 0) };
+				const series = (field, budget) => {
+					const history = months.map((m) => byMonth.get(m)?.[field] ?? 0);
+					return { category, history, budget, total: history.reduce((sum, v) => sum + v, 0) };
+				};
+				return [series('on_budget', category.budget > 0 ? category.budget : null), series('off_budget', null)];
 			})
-			.filter(({ category, total }) => total !== 0 || category.budget > 0)
+			.filter(({ total, budget }) => total !== 0 || budget !== null)
 			.sort((a, b) => b.total - a.total)
 			.slice(0, MAX_CATEGORIES);
-		candidates.forEach(({ category, history }, i) => {
+		candidates.forEach(({ category, history, budget }, i) => {
 			const key = `c${i + 1}`;
-			categories.push({ key, history, budget: category.budget > 0 ? category.budget : null });
+			categories.push({ key, history, budget });
 			subjects[key] = { kind: 'category', id: category.id, label: clean(category.name) };
 		});
 	}
